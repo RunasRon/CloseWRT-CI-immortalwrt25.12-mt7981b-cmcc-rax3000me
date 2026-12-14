@@ -46,6 +46,10 @@ Scripts——自定义脚本
 
 Config——自定义配置
 
+# 相关文档
+
+- [RAX3000Me 启用 802.11k/v 指南（DAT 配置实操与验证记录）](./OpenWrt-RAX3000Me-802.11k-v-%E5%90%AF%E7%94%A8%E6%8C%87%E5%8D%97-%E5%8F%91%E5%B8%83%E7%89%88.md)
+
 ## Star History
 
 <a href="https://www.star-history.com/?repos=vikingyfy%2Fclosewrt-ci&type=date&legend=top-left">
