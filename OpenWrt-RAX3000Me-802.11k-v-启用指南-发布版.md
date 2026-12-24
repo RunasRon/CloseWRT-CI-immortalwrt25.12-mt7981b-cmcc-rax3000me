@@ -8,6 +8,8 @@
 > `<SSID_5G>` 等尖括号占位符请替换为自己环境的实际值。
 
 > 备注：这份文档记录的是闭源无线驱动下改 DAT 配置文件的实操过程，不是 LuCI 界面教程。DAT 指 `/etc/wireless/mediatek/*.dat`，是闭源 mt_wifi 驱动在模块加载时读取的配置文件，因此 LuCI 里看不到 11k/v 开关并不奇怪。不同设备、固件和驱动版本的行号、键名可能不同，文中的 `<CLIENT_MAC>`、`<BSSID_5G>`、`<SSID_5G>` 必须替换成自己环境的实际值，不能直接照抄。
+>
+> 复检更新（2026-12-25）：设备已保留配置升级至 chasey-dev 26.12.21（r0-6b6cb49），DAT 改动保留并复核通过；新固件默认配置已原生包含 11v，手动改动变为冗余但无害。详见 §7。
 
 ---
 
@@ -134,6 +136,24 @@ iwpriv rax0 set "SendBTMReq=<CLIENT_MAC>"
 
 > 备注：改 `/etc` 下的 DAT 后重启不会丢；sysupgrade 是否保留要看固件的保留列表，升级后要复核。本固件的 `/lib/upgrade/keep.d/wifi-dats` 会保留 `/etc/wireless/` 整目录，所以刷机后 DAT 改动会保留，但这是该固件自带的保留列表，不保证其他固件也有。换固件前先检查保留列表，缺失就把 `/etc/wireless/` 加进 `/etc/sysupgrade.conf`。LuCI 永远不会显示这些闭源驱动选项，以后调整一律改 DAT 再重启。`/root/*.dat.bak` 默认升级会丢，但 DAT 本身被保留，影响不大。查客户端用 `iwinfo <if> assoclist`，不要用 `get_mac_table`，后者在 busybox iwpriv 下会 segfault。
 
+### 7. 升级后复核记录（2026-12-25，固件 r0-6b6cb49）
+
+> 设备以保留配置方式 sysupgrade 到 chasey-dev 26.12.21（r0-6b6cb49，内核 6.12.118，2026-12-16 构建），无线驱动仍为 mt_wifi 7.6.7.3。以下为升级后实测复核结果。
+
+1. **DAT 改动完整保留**：`mt7981.dbdc.b0.dat` 302/303 行、`mt7981.dbdc.b1.dat` 304/305 行的 `RRMEnable=1` / `WNMEnable=1` 均在，行号与 §2 预期一致；新固件的 `/lib/upgrade/keep.d/wifi-dats` 仍保留 `/etc/wireless/`（§4 第 2 条在新固件上成立）。
+2. **运行时状态**：重启后 `iwpriv ra0 stat` 与 `iwpriv rax0 stat` 均显示 `WNM BSS Transition Management enable = 1`，两个频段 11v 生效（§3.1 判据通过）。
+3. **新固件变化**：新固件开机生成 `DBDC_card0.dat`，其中原生自带 `WNMEnable=1`（188 行）与 `RRMEnable=1;1`（459 行，双值格式）——厂商默认配置已包含 11v，手动追加的 `WNMEnable=1` 从"必需"变为"冗余但无害"，保留或按 §2 回滚皆可。
+4. **DAT 文件开机会被重写**：b0/b1 两个文件的 mtime 更新为开机时间（驱动重写），键值未变；属正常现象，复核以键值为准而非文件时间。
+5. **每次固件升级后的复核命令**：
+   ```sh
+   grep -n "^RRMEnable=\|^WNMEnable=" /etc/wireless/mediatek/*.dat
+   iwpriv ra0  stat | grep -i "BSS Transition"   # 5G 用 rax0
+   ```
+   若新固件的 DAT（含 DBDC_card0.dat）已默认带 `WNMEnable=1`，以官方默认行为准，手动改动可删可留。
+6. **格式提醒**：`RRMEnable=1;1` 双值格式正是 §2 第 1 步警告的多 section 情形；若在新结构上再用 `sed /a` 补键，先 `grep` 确认每个 section 的键分布，避免插入多条。
+
+> 备注：这一节是 2026-12-25 升级复核的实测记录。结论：DAT 改动跨 sysupgrade 保留、两频段 11v 运行时确认生效；新固件默认已含 11v（DBDC_card0.dat），手动改动不再是必需的。日常复核只需跑 §3.1 的两条 iwpriv 命令加一条 grep 即可。
+
 ---
 
 ## 第二部分：排查过程（历史记录，供追溯）
@@ -259,5 +279,6 @@ iwpriv rax0 set "SendBTMReq=<CLIENT_MAC>"
 - 本发布版基于内部排查记录 v2.1 转写，隐去 MAC / SSID / IP 等标识信息；
   内部记录保留完整原始值与逐条时间戳。
 - 技术结论、命令、行号与证据链与内部记录一致。
+- 2026-12-25 修订：新增 §7 升级后复核记录（固件 r0-6b6cb49，DAT 改动保留、两频段 11v 生效、新固件默认已含 WNMEnable）。
 
 > 备注：发布版隐去了 MAC、SSID、IP 等标识信息，技术结论、命令、行号和证据链与内部记录一致；内部记录保留完整原始值和逐条时间戳。读者照做前先替换尖括号占位符，涉及行号、接口名、键名时以自己固件的实际输出为准。
